@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+frontend/dist/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Environment variables / secrets — if you ever create a .env file, keep it local
+.env
+.env.local
+*.env
+
+# Editor/OS clutter
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
