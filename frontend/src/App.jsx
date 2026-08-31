@@ -78,15 +78,12 @@ const wordCount = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 // (or change the import above if you'd rather use a different filename/type).
 // ---------------------------------------------------------------------------
 const DEVELOPER = {
-  name: 'Your Name',
-  role: 'e.g. Final-year Mining Engineering student, UMaT',
-  bio: 'One or two sentences about who you are.',
-  story: 'A few sentences on why you built this tool — what problem it solved for you, what you hope it does for other students.',
-  email: 'your-email@example.com',
+  name: 'Peter Nelson',
+  email: 'innocentsoul422@gmail.com',
   // Add, remove, or edit as many of these as you like.
   socials: [
-    { label: 'WhatsApp', url: 'https://wa.me/233000000000' },
-    { label: 'Instagram', url: 'https://instagram.com/yourhandle' },
+    { label: 'WhatsApp', url: 'https://wa.me/233206037215' },
+    { label: 'Instagram', url: 'https://instagram.com/nelsonpeter7461?igsh=ZTUwaTJ0enBpMHUx' },
   ],
 };
 
@@ -95,7 +92,7 @@ const DEVELOPER = {
 // freely; each one renders on its own.
 // ---------------------------------------------------------------------------
 const ACKNOWLEDGEMENTS = [
-  'I thank God for the strength and guidance to build this project.',
+  'I thank the heavens for the strength and guidance to build this project.',
   'My sincere gratitude to my supervisor for their support and encouragement.',
   'To my family — thank you for believing in me throughout my studies.',
   'To my friends and coursemates who tested this tool and gave feedback — thank you.',
@@ -104,8 +101,8 @@ const ACKNOWLEDGEMENTS = [
 // ---------------------------------------------------------------------------
 // EDIT ME — App branding
 // ---------------------------------------------------------------------------
-const APP_NAME = 'UMaT Thesis Checker';
-const APP_TAGLINE = 'UMaT · Personal Review Tool';
+const APP_NAME = '\Nel\'s Thesis Hub';
+const APP_TAGLINE = 'Thesis Hub· Personal Review Tool';
 
 const PLAN_OPTIONS = [
   { key: 'monthly', label: 'Monthly', price: 'GHS 30/month', reviews: 2 },
