@@ -30,17 +30,13 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")  # your Neon connection string
 # Paystack — get these from your Paystack dashboard (see README.md)
 PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "")
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
-PAYSTACK_PLAN_CODE_MONTHLY = os.environ.get("PAYSTACK_PLAN_CODE_MONTHLY", "")
-PAYSTACK_AMOUNT_MONTHLY_PESEWAS = int(os.environ.get("PAYSTACK_AMOUNT_MONTHLY_PESEWAS", "3000"))  # 3000 = GHS 30.00
-PAYSTACK_PLAN_CODE_QUARTERLY = os.environ.get("PAYSTACK_PLAN_CODE_QUARTERLY", "")
-PAYSTACK_AMOUNT_QUARTERLY_PESEWAS = int(os.environ.get("PAYSTACK_AMOUNT_QUARTERLY_PESEWAS", "8000"))  # 8000 = GHS 80.00
 
-# How many full-document AI writing reviews each plan includes per billing
-# period. Counter resets to 0 whenever a student's payment succeeds (see
-# reset_review_usage below), so "per period" naturally means "per month" for
-# monthly subscribers and "per quarter" for quarterly ones.
-PLAN_REVIEW_LIMITS = {"monthly": 2, "quarterly": 5}
-DEFAULT_REVIEW_LIMIT = int(os.environ.get("DEFAULT_REVIEW_LIMIT", "2"))  # used for admin-redeemed codes with no plan_type
+# One-time payment: pay once, get one auto-generated code, good for a fixed
+# number of full-document reviews. No recurring billing, no Paystack Plan
+# needed — just a plain transaction, which is also faster for the student
+# than the extra authorization steps Paystack's subscription flow requires.
+PAYSTACK_AMOUNT_PESEWAS = int(os.environ.get("PAYSTACK_AMOUNT_PESEWAS", "1500"))  # 1500 = GHS 15.00
+REVIEWS_PER_CODE = int(os.environ.get("REVIEWS_PER_CODE", "2"))
 
 GUIDE_NOTES = (
     "UMaT requires the Harvard citation system throughout: in-text as (Surname, Year), "
@@ -127,6 +123,15 @@ def init_db():
             count INTEGER NOT NULL DEFAULT 0
         )
     """)
+    execute(conn, """
+        CREATE TABLE IF NOT EXISTS feedback (
+            id SERIAL PRIMARY KEY,
+            name TEXT,
+            email TEXT,
+            message TEXT NOT NULL,
+            created_at TEXT
+        )
+    """)
     ensure_column(conn, "subscriptions", "plan_type", "TEXT")
     conn.commit()
     conn.close()
@@ -143,10 +148,32 @@ def reset_review_usage(conn, student_id):
     )
 
 
+def issue_code_for_payment(conn, student_id):
+    """Generates a fresh single-use code, marks it used by this student
+    immediately, unlocks them, and resets their review allowance — all in
+    one go, right when a payment succeeds. Returns the code so it can be
+    shown to the student (e.g. so they can also use it on another device)."""
+    code = secrets.token_hex(4).upper()
+    now = datetime.now(timezone.utc).isoformat()
+    execute(
+        conn,
+        "INSERT INTO codes (code, status, used_by, used_at) VALUES (?, 'used', ?, ?)",
+        (code, student_id, now),
+    )
+    execute(
+        conn,
+        """
+        INSERT INTO students (student_id, unlocked, unlocked_at) VALUES (?, 1, ?)
+        ON CONFLICT(student_id) DO UPDATE SET unlocked = 1, unlocked_at = excluded.unlocked_at
+        """,
+        (student_id, now),
+    )
+    reset_review_usage(conn, student_id)
+    return code
+
+
 def get_review_limit(conn, student_id):
-    row = execute(conn, "SELECT plan_type FROM subscriptions WHERE student_id = ?", (student_id,)).fetchone()
-    plan_type = row["plan_type"] if row else None
-    return PLAN_REVIEW_LIMITS.get(plan_type, DEFAULT_REVIEW_LIMIT)
+    return REVIEWS_PER_CODE
 
 
 def require_admin(payload):
@@ -380,25 +407,18 @@ def writing_analysis():
 # ---------------------------------------------------------------------------
 @app.route("/api/paystack/initialize", methods=["POST"])
 def paystack_initialize():
-    """Start a subscription checkout. Returns a Paystack-hosted URL where the
-    student picks MoMo or card and pays — we never touch their payment
-    details directly."""
+    """Start a one-time payment checkout. Returns a Paystack-hosted URL
+    where the student pays via MoMo or card — we never touch their payment
+    details directly. On success, they're issued a code automatically (see
+    /api/paystack/verify and the webhook below)."""
     data = request.get_json(force=True) or {}
     student_id = (data.get("student_id") or "").strip()
     email = (data.get("email") or "").strip()
-    plan_type = (data.get("plan_type") or "monthly").strip().lower()
     if not student_id or not email:
         return jsonify({"ok": False, "error": "Missing student_id or email"}), 400
-    if plan_type not in ("monthly", "quarterly"):
-        return jsonify({"ok": False, "error": "plan_type must be 'monthly' or 'quarterly'"}), 400
 
-    if plan_type == "quarterly":
-        plan_code, amount = PAYSTACK_PLAN_CODE_QUARTERLY, PAYSTACK_AMOUNT_QUARTERLY_PESEWAS
-    else:
-        plan_code, amount = PAYSTACK_PLAN_CODE_MONTHLY, PAYSTACK_AMOUNT_MONTHLY_PESEWAS
-
-    if not PAYSTACK_SECRET_KEY or not plan_code:
-        return jsonify({"ok": False, "error": f"Server is missing PAYSTACK_SECRET_KEY or the {plan_type} plan code"}), 500
+    if not PAYSTACK_SECRET_KEY:
+        return jsonify({"ok": False, "error": "Server is missing PAYSTACK_SECRET_KEY"}), 500
 
     try:
         resp = requests.post(
@@ -406,11 +426,10 @@ def paystack_initialize():
             headers={"Authorization": f"Bearer {PAYSTACK_SECRET_KEY}", "Content-Type": "application/json"},
             json={
                 "email": email,
-                "amount": amount,
+                "amount": PAYSTACK_AMOUNT_PESEWAS,
                 "currency": "GHS",
-                "plan": plan_code,
                 "callback_url": FRONTEND_URL,
-                "metadata": {"student_id": student_id, "plan_type": plan_type},
+                "metadata": {"student_id": student_id},
             },
             timeout=30,
         )
@@ -425,13 +444,12 @@ def paystack_initialize():
         execute(
             conn,
             """
-            INSERT INTO subscriptions (student_id, email, plan_type, status, last_reference, updated_at)
-            VALUES (?, ?, ?, 'pending', ?, ?)
+            INSERT INTO subscriptions (student_id, email, status, last_reference, updated_at)
+            VALUES (?, ?, 'pending', ?, ?)
             ON CONFLICT(student_id) DO UPDATE SET
-                email = excluded.email, plan_type = excluded.plan_type,
-                last_reference = excluded.last_reference, updated_at = excluded.updated_at
+                email = excluded.email, last_reference = excluded.last_reference, updated_at = excluded.updated_at
             """,
-            (student_id, email, plan_type, reference, now),
+            (student_id, email, reference, now),
         )
         conn.commit()
         conn.close()
@@ -444,7 +462,7 @@ def paystack_initialize():
 @app.route("/api/paystack/verify", methods=["GET"])
 def paystack_verify():
     """Called when the student lands back on the app after paying. Confirms
-    the payment actually succeeded before unlocking anything — never trust
+    the payment actually succeeded before issuing anything — never trust
     the redirect alone."""
     reference = request.args.get("reference", "")
     student_id = request.args.get("student_id", "")
@@ -469,19 +487,18 @@ def paystack_verify():
 
         if success and sid:
             conn = get_db()
-            execute(
-                conn,
-                """
-                INSERT INTO students (student_id, unlocked, unlocked_at) VALUES (?, 1, ?)
-                ON CONFLICT(student_id) DO UPDATE SET unlocked = 1, unlocked_at = excluded.unlocked_at
-                """,
-                (sid, now),
-            )
+            # Don't double-issue a code if this reference was already
+            # processed (e.g. the student refreshed the page)
+            existing = execute(conn, "SELECT status FROM subscriptions WHERE student_id = ? AND last_reference = ?", (sid, reference)).fetchone()
+            if existing and existing["status"] == "active":
+                conn.close()
+                return jsonify({"ok": True, "unlocked": True, "already_processed": True})
+
+            code = issue_code_for_payment(conn, sid)
             execute(conn, "UPDATE subscriptions SET status = 'active', updated_at = ? WHERE student_id = ?", (now, sid))
-            reset_review_usage(conn, sid)
             conn.commit()
             conn.close()
-            return jsonify({"ok": True, "unlocked": True})
+            return jsonify({"ok": True, "unlocked": True, "code": code, "reviews": REVIEWS_PER_CODE})
 
         return jsonify({"ok": True, "unlocked": False, "status": data.get("status")})
     except Exception as e:
@@ -490,10 +507,10 @@ def paystack_verify():
 
 @app.route("/api/paystack/webhook", methods=["POST"])
 def paystack_webhook():
-    """Paystack calls this automatically on renewals, failed charges, and
-    cancellations, so subscriptions stay accurate without a student having
-    to revisit the app. Register this URL in Paystack's dashboard once
-    deployed (see README.md) — it can't reach localhost."""
+    """Paystack calls this automatically when a payment succeeds — a backup
+    to the verify-on-redirect flow above, in case a student closes the tab
+    before being redirected back. Register this URL in Paystack's dashboard
+    once deployed (see README.md) — it can't reach localhost."""
     signature = request.headers.get("x-paystack-signature", "")
     body = request.get_data()
     expected = hmac.new(PAYSTACK_SECRET_KEY.encode(), body, hashlib.sha512).hexdigest()
@@ -504,35 +521,57 @@ def paystack_webhook():
     event_type = event.get("event", "")
     data = event.get("data", {}) or {}
     student_id = (data.get("metadata") or {}).get("student_id", "")
+    reference = data.get("reference", "")
 
-    if event_type in ("charge.success", "subscription.create", "invoice.payment_success") and student_id:
-        now = datetime.now(timezone.utc).isoformat()
+    if event_type == "charge.success" and student_id:
         conn = get_db()
-        execute(
-            conn,
-            """
-            INSERT INTO students (student_id, unlocked, unlocked_at) VALUES (?, 1, ?)
-            ON CONFLICT(student_id) DO UPDATE SET unlocked = 1, unlocked_at = excluded.unlocked_at
-            """,
-            (student_id, now),
-        )
-        execute(conn, "UPDATE subscriptions SET status = 'active', updated_at = ? WHERE student_id = ?", (now, student_id))
-        reset_review_usage(conn, student_id)
-        conn.commit()
-        conn.close()
-
-    elif event_type in ("subscription.disable", "subscription.not_renew", "invoice.payment_failed") and student_id:
-        conn = get_db()
-        execute(conn, "UPDATE students SET unlocked = 0 WHERE student_id = ?", (student_id,))
-        execute(
-            conn,
-            "UPDATE subscriptions SET status = 'inactive', updated_at = ? WHERE student_id = ?",
-            (datetime.now(timezone.utc).isoformat(), student_id),
-        )
-        conn.commit()
+        existing = execute(conn, "SELECT status FROM subscriptions WHERE student_id = ? AND last_reference = ?", (student_id, reference)).fetchone()
+        if not existing or existing["status"] != "active":
+            issue_code_for_payment(conn, student_id)
+            execute(
+                conn,
+                "UPDATE subscriptions SET status = 'active', updated_at = ? WHERE student_id = ?",
+                (datetime.now(timezone.utc).isoformat(), student_id),
+            )
+            conn.commit()
         conn.close()
 
     return jsonify({"received": True})
+
+
+@app.route("/api/feedback", methods=["POST"])
+def submit_feedback():
+    """Anyone can leave feedback — no login required, this is a genuine
+    public feedback channel, not a fake-testimonial generator."""
+    data = request.get_json(force=True) or {}
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip()
+    message = (data.get("message") or "").strip()
+    if not message:
+        return jsonify({"ok": False, "error": "Message is required"}), 400
+
+    conn = get_db()
+    execute(
+        conn,
+        "INSERT INTO feedback (name, email, message, created_at) VALUES (?, ?, ?, ?)",
+        (name, email, message, datetime.now(timezone.utc).isoformat()),
+    )
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/admin/feedback", methods=["POST"])
+def admin_feedback_list():
+    """Lets you (the site owner) read submitted feedback — passphrase
+    protected, same as the other admin endpoints."""
+    data = request.get_json(force=True) or {}
+    if not require_admin(data):
+        return jsonify({"ok": False, "error": "Wrong passphrase"}), 401
+    conn = get_db()
+    rows = execute(conn, "SELECT id, name, email, message, created_at FROM feedback ORDER BY id DESC LIMIT 100").fetchall()
+    conn.close()
+    return jsonify({"ok": True, "feedback": [dict(r) for r in rows]})
 
 
 @app.route("/api/health", methods=["GET"])

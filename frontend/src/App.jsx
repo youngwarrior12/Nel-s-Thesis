@@ -4,7 +4,7 @@ import developerPhoto from './assets/developer.jpg';
 import logo from './assets/logo.png';
 import {
   UploadCloud, FileText, CheckCircle2, AlertTriangle, XCircle,
-  Loader2, Sparkles, RotateCcw, ChevronDown, ChevronRight, Lock, Heart
+  Loader2, Sparkles, RotateCcw, ChevronDown, ChevronRight, Lock, Heart, HelpCircle, MessageSquare, Send
 } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
@@ -78,8 +78,9 @@ const wordCount = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 // (or change the import above if you'd rather use a different filename/type).
 // ---------------------------------------------------------------------------
 const DEVELOPER = {
-  name: 'Peter Nelson',
-  email: 'innocentsoul422@gmail.com',
+  name: 'PETER NELSON',
+  role: 'Final-year Mining Engineering student, UMaT',
+    email: 'innocentsoul422@gmail.com',
   // Add, remove, or edit as many of these as you like.
   socials: [
     { label: 'WhatsApp', url: 'https://wa.me/233206037215' },
@@ -93,21 +94,48 @@ const DEVELOPER = {
 // ---------------------------------------------------------------------------
 const ACKNOWLEDGEMENTS = [
   'I thank the heavens for the strength and guidance to build this project.',
-  'My sincere gratitude to my supervisor for their support and encouragement.',
-  'To my family — thank you for believing in me throughout my studies.',
-  'To my friends and coursemates who tested this tool and gave feedback — thank you.',
+    'To my friends and coursemates who tested this tool and gave feedback — thank you.',
 ];
 
 // ---------------------------------------------------------------------------
 // EDIT ME — App branding
 // ---------------------------------------------------------------------------
-const APP_NAME = '\Nel\'s Thesis Hub';
-const APP_TAGLINE = 'Thesis Hub· Personal Review Tool';
+const APP_NAME = 'Nel\'s Thesis Checker';
+const APP_TAGLINE = 'Nel · Personal Review Tool';
 
-const PLAN_OPTIONS = [
-  { key: 'monthly', label: 'Monthly', price: 'GHS 30/month', reviews: 2 },
-  { key: 'quarterly', label: 'Quarterly', price: 'GHS 80/quarter', reviews: 5 },
-]; // edit prices to match what you set on your Paystack Plans
+const PRICE_LABEL = 'GHS 15';
+const REVIEWS_PER_CODE_LABEL = 2; // keep in sync with REVIEWS_PER_CODE on the backend
+
+// ---------------------------------------------------------------------------
+// EDIT ME — Frequently Asked Questions. Add, remove, or edit freely — keep
+// answers honest and specific to how the app actually works.
+// ---------------------------------------------------------------------------
+const FAQ_ITEMS = [
+  {
+    q: 'What does the free plan check?',
+    a: 'Structure only — whether your thesis has the sections UMaT\'s format guide requires (Declaration, Abstract, Acknowledgements, chapters, References, etc.), correct heading hierarchy, and abstract word count.',
+  },
+  {
+    q: 'What do I get with a full review?',
+    a: 'Figures & Tables checks, Harvard-style reference cross-checking, and a full read-through of your entire thesis for grammar, clarity, and citation consistency — with problems highlighted directly in your own text.',
+  },
+  {
+    q: 'How much does it cost, and how do I pay?',
+    a: `${PRICE_LABEL} for a one-time code good for ${REVIEWS_PER_CODE_LABEL} full reviews — no subscription. Pay via MTN, Telecel, or AirtelTigo Mobile Money, or by card, through Paystack's secure checkout.`,
+  },
+  {
+    q: 'Is my thesis text stored anywhere?',
+    a: 'Your document is processed to run the checks and sent securely to our AI provider for the writing review — it is not stored on our servers beyond that.',
+  },
+  {
+    q: 'Is this an official UMaT tool?',
+    a: 'No — this is an independent tool built by a UMaT student, checked against the university\'s published thesis format guide. It is not run or endorsed by the university.',
+  },
+  {
+    q: 'I have a problem with my payment or a code — who do I contact?',
+    a: 'Use the feedback form below, or reach out via the contact details in the About the Developer section (the small photo icon next to the logo, top left).',
+  },
+];
 
 // ---------------------------------------------------------------------------
 // Deterministic structural analysis (no API call)
@@ -374,6 +402,84 @@ function Section({ title, icon, children, defaultOpen = true }) {
   );
 }
 
+function FeedbackForm() {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
+  const [status, setStatus] = useState('idle'); // idle | sending | done | error
+
+  const submit = async () => {
+    if (!message.trim()) return;
+    setStatus('sending');
+    try {
+      const res = await fetch(`${API_BASE}/api/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, message }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error();
+      setStatus('done');
+      setMessage('');
+    } catch (e) {
+      setStatus('error');
+    }
+  };
+
+  return (
+    <div style={{ background: C.panel, border: `1px solid ${C.panelBorder}`, borderRadius: 14 }} className="p-6 mt-4">
+      <div className="flex items-center gap-2 mb-3">
+        <MessageSquare size={18} color={C.ochre} />
+        <span style={{ ...display, fontSize: 18, color: C.ink }}>Feedback</span>
+      </div>
+      {status === 'done' ? (
+        <div className="flex items-center gap-2 text-sm" style={{ color: C.moss }}>
+          <CheckCircle2 size={16} /> Thanks — your feedback was sent.
+        </div>
+      ) : (
+        <>
+          <p style={{ fontSize: 13, color: C.inkSoft }} className="mb-3">
+            Found a bug, have a suggestion, or a question about a payment? Tell us here.
+          </p>
+          <div className="flex flex-wrap gap-2 mb-2">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Name (optional)"
+              style={{ border: `1px solid ${C.panelBorder}`, borderRadius: 8, padding: '9px 10px', fontSize: 13, background: C.bg, flex: '1 1 140px' }}
+            />
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email (optional, if you want a reply)"
+              style={{ border: `1px solid ${C.panelBorder}`, borderRadius: 8, padding: '9px 10px', fontSize: 13, background: C.bg, flex: '2 1 200px' }}
+            />
+          </div>
+          <textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Your feedback…"
+            rows={3}
+            style={{ width: '100%', border: `1px solid ${C.panelBorder}`, borderRadius: 8, padding: '9px 10px', fontSize: 13, background: C.bg, marginBottom: 8 }}
+          />
+          <button
+            onClick={submit}
+            disabled={status === 'sending' || !message.trim()}
+            className="px-4 py-2 rounded-lg text-sm flex items-center gap-1.5"
+            style={{ background: C.ochre, color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600, opacity: status === 'sending' || !message.trim() ? 0.6 : 1 }}
+          >
+            <Send size={14} /> {status === 'sending' ? 'Sending…' : 'Send feedback'}
+          </button>
+          {status === 'error' && (
+            <div style={{ color: C.rust, fontSize: 12 }} className="mt-2">Couldn't send — try again in a moment.</div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function LockedTeaser({ description }) {
   const scrollToPaywall = () => {
     document.getElementById('paywall')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -393,8 +499,7 @@ function LockedTeaser({ description }) {
   );
 }
 
-function Paywall({ codeInput, setCodeInput, onRedeem, redeemStatus, email, setEmail, planType, setPlanType, onSubscribe, subscribeStatus, subscribeError }) {
-  const selectedPlan = PLAN_OPTIONS.find((p) => p.key === planType) || PLAN_OPTIONS[0];
+function Paywall({ codeInput, setCodeInput, onRedeem, redeemStatus, email, setEmail, onSubscribe, subscribeStatus, subscribeError }) {
   return (
     <div id="paywall" style={{ background: C.panel, border: `2px solid ${C.ochre}`, borderRadius: 14 }} className="p-6">
       <div className="flex items-center gap-2 mb-2">
@@ -403,27 +508,8 @@ function Paywall({ codeInput, setCodeInput, onRedeem, redeemStatus, email, setEm
       </div>
       <p style={{ fontSize: 13, color: C.inkSoft }} className="mb-4 max-w-md">
         Figures &amp; Tables checks, Harvard reference cross-checking, and the full-document AI writing review are premium.
+        Pay once, get a code good for <strong style={{ color: C.ink }}>{REVIEWS_PER_CODE_LABEL} full reviews</strong> — no subscription.
       </p>
-
-      <div style={{ fontSize: 12, color: C.inkSoft }} className="mb-1.5 font-medium">Choose a plan</div>
-      <div className="flex gap-2 mb-3">
-        {PLAN_OPTIONS.map((p) => (
-          <button
-            key={p.key}
-            onClick={() => setPlanType(p.key)}
-            className="px-3 py-2 rounded-lg text-sm"
-            style={{
-              border: `1px solid ${planType === p.key ? C.ochre : C.panelBorder}`,
-              background: planType === p.key ? C.ochreSoft : 'transparent',
-              color: planType === p.key ? C.ink : C.inkSoft,
-              cursor: 'pointer',
-              fontWeight: planType === p.key ? 600 : 400,
-            }}
-          >
-            {p.label} — {p.price} ({p.reviews} full reviews)
-          </button>
-        ))}
-      </div>
 
       <div style={{ fontSize: 12, color: C.inkSoft }} className="mb-1.5 font-medium">Pay with MTN, Telecel, AirtelTigo MoMo, or card</div>
       <div className="flex flex-wrap gap-2 items-center mb-1">
@@ -440,18 +526,18 @@ function Paywall({ codeInput, setCodeInput, onRedeem, redeemStatus, email, setEm
           className="px-4 py-2.5 rounded-lg text-sm"
           style={{ background: C.ochre, color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600, opacity: subscribeStatus === 'loading' || !email.trim() ? 0.6 : 1 }}
         >
-          {subscribeStatus === 'loading' ? 'Opening Paystack…' : `Subscribe — ${selectedPlan.price}`}
+          {subscribeStatus === 'loading' ? 'Opening Paystack…' : `Pay ${PRICE_LABEL} — Unlock ${REVIEWS_PER_CODE_LABEL} reviews`}
         </button>
       </div>
       {subscribeStatus === 'error' && (
         <div style={{ color: C.rust, fontSize: 12 }} className="mb-2">{subscribeError || "Couldn't start checkout — try again in a moment."}</div>
       )}
       <div style={{ fontSize: 11, color: C.inkSoft }} className="mb-4">
-        Opens Paystack's secure checkout in a new tab. You'll pick MoMo or card there.
+        Opens Paystack's secure checkout in a new tab. You'll pick MoMo or card there — after paying, you'll get a code automatically.
       </div>
 
       <div style={{ borderTop: `1px solid ${C.line}` }} className="pt-4">
-        <div style={{ fontSize: 12, color: C.inkSoft }} className="mb-1.5 font-medium">Or, already have a code?</div>
+        <div style={{ fontSize: 12, color: C.inkSoft }} className="mb-1.5 font-medium">Already have a code?</div>
         <div className="flex flex-wrap gap-2 items-center">
           <input
             value={codeInput}
@@ -511,8 +597,8 @@ export default function UMaTThesisChecker() {
   const [codeInput, setCodeInput] = useState('');
   const [redeemStatus, setRedeemStatus] = useState('idle'); // idle | checking | error | success
   const [subscribeEmail, setSubscribeEmail] = useState('');
-  const [planType, setPlanType] = useState('monthly');
   const [subscribeStatus, setSubscribeStatus] = useState('idle'); // idle | loading | error
+  const [issuedCode, setIssuedCode] = useState(null); // shown once, right after a successful payment
 
   // Admin (code management) state
   const [showAdmin, setShowAdmin] = useState(false);
@@ -565,14 +651,18 @@ export default function UMaTThesisChecker() {
   }, [premiumUnlocked, structure]);
 
   // If Paystack just redirected back here after checkout, the URL will have
-  // ?reference=... — confirm the payment actually succeeded before unlocking.
+  // ?reference=... — confirm the payment actually succeeded, then show the
+  // student their auto-issued code.
   useEffect(() => {
     const reference = new URLSearchParams(window.location.search).get('reference');
     if (!reference) return;
     fetch(`${API_BASE}/api/paystack/verify?reference=${encodeURIComponent(reference)}&student_id=${encodeURIComponent(studentId)}`)
       .then((r) => r.json())
       .then((data) => {
-        if (data.ok && data.unlocked) setPremiumUnlocked(true);
+        if (data.ok && data.unlocked) {
+          setPremiumUnlocked(true);
+          if (data.code) setIssuedCode(data.code);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -594,7 +684,7 @@ export default function UMaTThesisChecker() {
       const res = await fetch(`${API_BASE}/api/paystack/initialize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: studentId, email, plan_type: planType }),
+        body: JSON.stringify({ student_id: studentId, email }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -1013,6 +1103,24 @@ export default function UMaTThesisChecker() {
 
             {/* Main content */}
             <div className="flex flex-col gap-5">
+              {issuedCode && (
+                <div style={{ background: C.mossSoft, border: `1px solid ${C.moss}`, borderRadius: 12 }} className="p-4 flex items-start justify-between gap-3">
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }} className="mb-1">Payment successful — here's your code</div>
+                    <div style={{ ...mono, fontSize: 18, color: C.moss, letterSpacing: '0.05em' }} className="mb-1">{issuedCode}</div>
+                    <div style={{ fontSize: 12, color: C.inkSoft }}>
+                      Good for {REVIEWS_PER_CODE_LABEL} full reviews. Save this — you can also enter it on another device to unlock there.
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setIssuedCode(null)}
+                    style={{ background: 'transparent', border: 'none', color: C.inkSoft, cursor: 'pointer', fontSize: 18, lineHeight: 1 }}
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+
               {/* Hero readiness */}
               <div style={{ background: C.panel, border: `1px solid ${C.panelBorder}`, borderRadius: 14 }} className="p-6">
                 <div className="flex items-center gap-6 flex-wrap">
@@ -1045,8 +1153,6 @@ export default function UMaTThesisChecker() {
                   redeemStatus={redeemStatus}
                   email={subscribeEmail}
                   setEmail={setSubscribeEmail}
-                  planType={planType}
-                  setPlanType={setPlanType}
                   onSubscribe={handleSubscribe}
                   subscribeStatus={subscribeStatus}
                   subscribeError={subscribeError}
@@ -1219,6 +1325,25 @@ export default function UMaTThesisChecker() {
             </div>
           </div>
         )}
+
+        {/* FAQ — always visible. Edit FAQ_ITEMS near the top of this file. */}
+        <div style={{ background: C.panel, border: `1px solid ${C.panelBorder}`, borderRadius: 14 }} className="p-6 mt-10">
+          <div className="flex items-center gap-2 mb-4">
+            <HelpCircle size={18} color={C.ochre} />
+            <span style={{ ...display, fontSize: 18, color: C.ink }}>Frequently Asked Questions</span>
+          </div>
+          <div className="flex flex-col gap-4">
+            {FAQ_ITEMS.map((item, i) => (
+              <div key={i}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }} className="mb-1">{item.q}</div>
+                <div style={{ fontSize: 13, color: C.inkSoft }}>{item.a}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Feedback — a genuine channel for people to reach out, always visible */}
+        <FeedbackForm />
 
         <div className="text-center pt-6">
           <button
