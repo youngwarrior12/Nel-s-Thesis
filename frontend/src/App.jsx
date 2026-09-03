@@ -78,13 +78,13 @@ const wordCount = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 // (or change the import above if you'd rather use a different filename/type).
 // ---------------------------------------------------------------------------
 const DEVELOPER = {
-  name: 'PETER NELSON',
+  name: 'PPETER NELSON',
   role: 'Final-year Mining Engineering student, UMaT',
     email: 'innocentsoul422@gmail.com',
   // Add, remove, or edit as many of these as you like.
   socials: [
     { label: 'WhatsApp', url: 'https://wa.me/233206037215' },
-    { label: 'Instagram', url: 'https://instagram.com/nelsonpeter7461?igsh=ZTUwaTJ0enBpMHUx' },
+    { label: 'Instagram', url: 'https://www.instagram.com/nelsonpeter7461?igsh=ZTUwaTJ0enBpMHUx' },
   ],
 };
 
@@ -94,7 +94,7 @@ const DEVELOPER = {
 // ---------------------------------------------------------------------------
 const ACKNOWLEDGEMENTS = [
   'I thank the heavens for the strength and guidance to build this project.',
-    'To my friends and coursemates who tested this tool and gave feedback — thank you.',
+  'To my friends and coursemates who tested this tool and gave feedback — thank you.',
 ];
 
 // ---------------------------------------------------------------------------
@@ -103,8 +103,12 @@ const ACKNOWLEDGEMENTS = [
 const APP_NAME = 'Nel\'s Thesis Checker';
 const APP_TAGLINE = 'Nel · Personal Review Tool';
 
-const PRICE_LABEL = 'GHS 15';
-const REVIEWS_PER_CODE_LABEL = 2; // keep in sync with REVIEWS_PER_CODE on the backend
+const PURCHASE_OPTIONS = [
+  { key: 'single', label: 'Single Check', price: 'GHS 9', desc: '1 full review', recurring: false },
+  { key: 'double', label: 'Double Check', price: 'GHS 15', desc: '2 full reviews', recurring: false },
+  { key: 'subscription_monthly', label: 'Monthly', price: 'GHS 30/mo', desc: '2 reviews every month, auto-renews', recurring: true },
+  { key: 'subscription_quarterly', label: 'Quarterly', price: 'GHS 80/quarter', desc: '5 reviews every quarter, auto-renews', recurring: true },
+]; // edit prices to match your Paystack config exactly
 
 // ---------------------------------------------------------------------------
 // EDIT ME — Frequently Asked Questions. Add, remove, or edit freely — keep
@@ -117,11 +121,11 @@ const FAQ_ITEMS = [
   },
   {
     q: 'What do I get with a full review?',
-    a: 'Figures & Tables checks, Harvard-style reference cross-checking, and a full read-through of your entire thesis for grammar, clarity, and citation consistency — with problems highlighted directly in your own text.',
+    a: 'Figures & Tables checks, Harvard-style reference cross-checking, and a full AI read-through of your entire thesis for grammar, clarity, and citation consistency — with problems highlighted directly in your own text.',
   },
   {
     q: 'How much does it cost, and how do I pay?',
-    a: `${PRICE_LABEL} for a one-time code good for ${REVIEWS_PER_CODE_LABEL} full reviews — no subscription. Pay via MTN, Telecel, or AirtelTigo Mobile Money, or by card, through Paystack's secure checkout.`,
+    a: 'Choose a one-time Single or Double Check (pay once, no renewal), or a Monthly/Quarterly subscription for recurring access — prices and what\'s included are shown on the payment screen. Pay via MTN, Telecel, or AirtelTigo Mobile Money, or by card, through Paystack\'s secure checkout.',
   },
   {
     q: 'Is my thesis text stored anywhere?',
@@ -499,7 +503,8 @@ function LockedTeaser({ description }) {
   );
 }
 
-function Paywall({ codeInput, setCodeInput, onRedeem, redeemStatus, email, setEmail, onSubscribe, subscribeStatus, subscribeError }) {
+function Paywall({ codeInput, setCodeInput, onRedeem, redeemStatus, email, setEmail, purchaseType, setPurchaseType, onSubscribe, subscribeStatus, subscribeError }) {
+  const selected = PURCHASE_OPTIONS.find((p) => p.key === purchaseType) || PURCHASE_OPTIONS[0];
   return (
     <div id="paywall" style={{ background: C.panel, border: `2px solid ${C.ochre}`, borderRadius: 14 }} className="p-6">
       <div className="flex items-center gap-2 mb-2">
@@ -508,8 +513,26 @@ function Paywall({ codeInput, setCodeInput, onRedeem, redeemStatus, email, setEm
       </div>
       <p style={{ fontSize: 13, color: C.inkSoft }} className="mb-4 max-w-md">
         Figures &amp; Tables checks, Harvard reference cross-checking, and the full-document AI writing review are premium.
-        Pay once, get a code good for <strong style={{ color: C.ink }}>{REVIEWS_PER_CODE_LABEL} full reviews</strong> — no subscription.
       </p>
+
+      <div style={{ fontSize: 12, color: C.inkSoft }} className="mb-1.5 font-medium">Choose an option</div>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        {PURCHASE_OPTIONS.map((p) => (
+          <button
+            key={p.key}
+            onClick={() => setPurchaseType(p.key)}
+            className="px-3 py-2 rounded-lg text-left"
+            style={{
+              border: `1px solid ${purchaseType === p.key ? C.ochre : C.panelBorder}`,
+              background: purchaseType === p.key ? C.ochreSoft : 'transparent',
+              cursor: 'pointer',
+            }}
+          >
+            <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }}>{p.label} — {p.price}</div>
+            <div style={{ fontSize: 11, color: C.inkSoft }}>{p.desc}</div>
+          </button>
+        ))}
+      </div>
 
       <div style={{ fontSize: 12, color: C.inkSoft }} className="mb-1.5 font-medium">Pay with MTN, Telecel, AirtelTigo MoMo, or card</div>
       <div className="flex flex-wrap gap-2 items-center mb-1">
@@ -526,14 +549,15 @@ function Paywall({ codeInput, setCodeInput, onRedeem, redeemStatus, email, setEm
           className="px-4 py-2.5 rounded-lg text-sm"
           style={{ background: C.ochre, color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600, opacity: subscribeStatus === 'loading' || !email.trim() ? 0.6 : 1 }}
         >
-          {subscribeStatus === 'loading' ? 'Opening Paystack…' : `Pay ${PRICE_LABEL} — Unlock ${REVIEWS_PER_CODE_LABEL} reviews`}
+          {subscribeStatus === 'loading' ? 'Opening Paystack…' : selected.recurring ? `Subscribe — ${selected.price}` : `Pay ${selected.price}`}
         </button>
       </div>
       {subscribeStatus === 'error' && (
         <div style={{ color: C.rust, fontSize: 12 }} className="mb-2">{subscribeError || "Couldn't start checkout — try again in a moment."}</div>
       )}
       <div style={{ fontSize: 11, color: C.inkSoft }} className="mb-4">
-        Opens Paystack's secure checkout in a new tab. You'll pick MoMo or card there — after paying, you'll get a code automatically.
+        Opens Paystack's secure checkout in a new tab. You'll pick MoMo or card there
+        {selected.recurring ? '.' : ' — after paying, you\'ll get a code automatically.'}
       </div>
 
       <div style={{ borderTop: `1px solid ${C.line}` }} className="pt-4">
@@ -597,6 +621,7 @@ export default function UMaTThesisChecker() {
   const [codeInput, setCodeInput] = useState('');
   const [redeemStatus, setRedeemStatus] = useState('idle'); // idle | checking | error | success
   const [subscribeEmail, setSubscribeEmail] = useState('');
+  const [purchaseType, setPurchaseType] = useState('double');
   const [subscribeStatus, setSubscribeStatus] = useState('idle'); // idle | loading | error
   const [issuedCode, setIssuedCode] = useState(null); // shown once, right after a successful payment
 
@@ -661,7 +686,7 @@ export default function UMaTThesisChecker() {
       .then((data) => {
         if (data.ok && data.unlocked) {
           setPremiumUnlocked(true);
-          if (data.code) setIssuedCode(data.code);
+          if (!data.already_processed) setIssuedCode({ code: data.code || null, reviews: data.reviews });
         }
       })
       .catch(() => {})
@@ -684,7 +709,7 @@ export default function UMaTThesisChecker() {
       const res = await fetch(`${API_BASE}/api/paystack/initialize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_id: studentId, email }),
+        body: JSON.stringify({ student_id: studentId, email, purchase_type: purchaseType }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -756,18 +781,18 @@ export default function UMaTThesisChecker() {
     }
   };
 
-  const generateCodes = async (n = 10) => {
+  const generateCodes = async (n = 10, reviews = 2) => {
     try {
       const res = await fetch(`${API_BASE}/api/admin/codes/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passphrase: adminPassInput, n }),
+        body: JSON.stringify({ passphrase: adminPassInput, n, reviews }),
       });
       const data = await res.json();
       if (data.ok) {
         setAdminCodesText(data.codes.join('\n'));
         setAdminAvailableCount(data.count);
-        setAdminMessage(`Generated ${data.codes.length} new codes — copy them out to give to students.`);
+        setAdminMessage(`Generated ${data.codes.length} new ${reviews}-review codes — copy them out to give to students.`);
       } else {
         setAdminMessage(data.error || 'Failed to generate codes.');
       }
@@ -1106,10 +1131,16 @@ export default function UMaTThesisChecker() {
               {issuedCode && (
                 <div style={{ background: C.mossSoft, border: `1px solid ${C.moss}`, borderRadius: 12 }} className="p-4 flex items-start justify-between gap-3">
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }} className="mb-1">Payment successful — here's your code</div>
-                    <div style={{ ...mono, fontSize: 18, color: C.moss, letterSpacing: '0.05em' }} className="mb-1">{issuedCode}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: C.ink }} className="mb-1">
+                      {issuedCode.code ? "Payment successful — here's your code" : 'Subscription active'}
+                    </div>
+                    {issuedCode.code && (
+                      <div style={{ ...mono, fontSize: 18, color: C.moss, letterSpacing: '0.05em' }} className="mb-1">{issuedCode.code}</div>
+                    )}
                     <div style={{ fontSize: 12, color: C.inkSoft }}>
-                      Good for {REVIEWS_PER_CODE_LABEL} full reviews. Save this — you can also enter it on another device to unlock there.
+                      {issuedCode.code
+                        ? `Good for ${issuedCode.reviews} full review${issuedCode.reviews === 1 ? '' : 's'}. Save this — you can also enter it on another device to unlock there.`
+                        : `You have ${issuedCode.reviews} full reviews available this billing period.`}
                     </div>
                   </div>
                   <button
@@ -1153,6 +1184,8 @@ export default function UMaTThesisChecker() {
                   redeemStatus={redeemStatus}
                   email={subscribeEmail}
                   setEmail={setSubscribeEmail}
+                  purchaseType={purchaseType}
+                  setPurchaseType={setPurchaseType}
                   onSubscribe={handleSubscribe}
                   subscribeStatus={subscribeStatus}
                   subscribeError={subscribeError}
@@ -1398,23 +1431,30 @@ export default function UMaTThesisChecker() {
                 />
                 <div className="flex gap-2 mb-2">
                   <button
-                    onClick={() => generateCodes(10)}
+                    onClick={() => generateCodes(10, 1)}
                     className="px-3 py-2 rounded-lg text-sm flex-1"
                     style={{ background: 'transparent', border: `1px solid ${C.panelBorder}`, color: C.ink, cursor: 'pointer' }}
                   >
-                    Generate 10
+                    Generate 10 (1-review)
                   </button>
                   <button
-                    onClick={addCodes}
+                    onClick={() => generateCodes(10, 2)}
                     className="px-3 py-2 rounded-lg text-sm flex-1"
-                    style={{ background: C.ochre, color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
+                    style={{ background: 'transparent', border: `1px solid ${C.panelBorder}`, color: C.ink, cursor: 'pointer' }}
                   >
-                    Add to pool
+                    Generate 10 (2-review)
                   </button>
                 </div>
+                <button
+                  onClick={addCodes}
+                  className="px-3 py-2 rounded-lg text-sm w-full mb-2"
+                  style={{ background: C.ochre, color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 600 }}
+                >
+                  Add to pool (as 2-review codes)
+                </button>
                 {adminMessage && <div style={{ fontSize: 12, color: C.inkSoft }}>{adminMessage}</div>}
                 <div style={{ fontSize: 11, color: C.inkSoft }} className="mt-3 leading-snug">
-                  Give each generated code to one student after you confirm their Stripe payment. Codes are single-use.
+                  Give each generated code to one student after you confirm their payment (e.g. direct MoMo transfer). Codes are single-use.
                 </div>
               </>
             )}
