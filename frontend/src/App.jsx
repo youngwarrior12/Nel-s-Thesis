@@ -78,9 +78,9 @@ const wordCount = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 // (or change the import above if you'd rather use a different filename/type).
 // ---------------------------------------------------------------------------
 const DEVELOPER = {
-  name: 'PPETER NELSON',
+  name: 'PETER NELSON',
   role: 'Final-year Mining Engineering student, UMaT',
-    email: 'innocentsoul422@gmail.com',
+  email: 'innocentsoul422@gmail.com',
   // Add, remove, or edit as many of these as you like.
   socials: [
     { label: 'WhatsApp', url: 'https://wa.me/233206037215' },
@@ -632,6 +632,8 @@ export default function UMaTThesisChecker() {
   const [adminCodesText, setAdminCodesText] = useState('');
   const [adminAvailableCount, setAdminAvailableCount] = useState(null);
   const [adminMessage, setAdminMessage] = useState('');
+  const [adminFeedback, setAdminFeedback] = useState(null); // null = not loaded yet
+  const [adminFeedbackLoading, setAdminFeedbackLoading] = useState(false);
 
   // Visiting the app with ?admin=1 in the URL also opens the admin panel —
   // more reliable than hunting for the small "admin" link at the bottom.
@@ -758,6 +760,23 @@ export default function UMaTThesisChecker() {
       setAdminAvailableCount(data.ok ? data.count : 0);
     } catch (e) {
       setAdminAvailableCount(0);
+    }
+  };
+
+  const fetchAdminFeedback = async () => {
+    setAdminFeedbackLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/feedback`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passphrase: adminPassInput }),
+      });
+      const data = await res.json();
+      setAdminFeedback(data.ok ? data.feedback : []);
+    } catch (e) {
+      setAdminFeedback([]);
+    } finally {
+      setAdminFeedbackLoading(false);
     }
   };
 
@@ -1453,8 +1472,35 @@ export default function UMaTThesisChecker() {
                   Add to pool (as 2-review codes)
                 </button>
                 {adminMessage && <div style={{ fontSize: 12, color: C.inkSoft }}>{adminMessage}</div>}
-                <div style={{ fontSize: 11, color: C.inkSoft }} className="mt-3 leading-snug">
+                <div style={{ fontSize: 11, color: C.inkSoft }} className="mt-3 mb-4 leading-snug">
                   Give each generated code to one student after you confirm their payment (e.g. direct MoMo transfer). Codes are single-use.
+                </div>
+
+                <div style={{ borderTop: `1px solid ${C.panelBorder}` }} className="pt-3">
+                  <button
+                    onClick={fetchAdminFeedback}
+                    disabled={adminFeedbackLoading}
+                    className="px-3 py-2 rounded-lg text-sm w-full"
+                    style={{ background: 'transparent', border: `1px solid ${C.panelBorder}`, color: C.ink, cursor: 'pointer' }}
+                  >
+                    {adminFeedbackLoading ? 'Loading…' : adminFeedback === null ? 'View Feedback' : 'Refresh Feedback'}
+                  </button>
+                  {adminFeedback !== null && (
+                    <div style={{ maxHeight: 220, overflowY: 'auto' }} className="mt-2 flex flex-col gap-2">
+                      {adminFeedback.length === 0 ? (
+                        <div style={{ fontSize: 12, color: C.inkSoft }}>No feedback submitted yet.</div>
+                      ) : (
+                        adminFeedback.map((f) => (
+                          <div key={f.id} style={{ background: C.bg, border: `1px solid ${C.line}`, borderRadius: 8 }} className="p-2">
+                            <div style={{ fontSize: 11, color: C.inkSoft }} className="mb-1">
+                              {f.name || 'Anonymous'}{f.email ? ` · ${f.email}` : ''} · {new Date(f.created_at).toLocaleString()}
+                            </div>
+                            <div style={{ fontSize: 13, color: C.ink }}>{f.message}</div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
                 </div>
               </>
             )}
